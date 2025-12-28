@@ -4,6 +4,7 @@ import { useContext, useState } from "react";
 import { AuthContext } from "../config/AuthContext";
 import SuccessOverlay from "../ServiceComponent/SuccessAuth";
 import { useNavigate } from "react-router-dom";
+import {useEffect} from "react"
 
 const Api=import.meta.env.VITE_BACKEND_API;
 
@@ -14,23 +15,32 @@ export default function SignInOverlay({ onClose, onSubmit }) {
   const [password, setPassword] = useState("");
   const [close,setClose]=useState(true);
   
+  const [location,setLocation]=useState();
+  
   const navigate=useNavigate();
  
-  const getLocation = () =>
-  new Promise((resolve, reject) => {
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        resolve({
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-        });
-      },
-      (err) => reject(err)
-    );
-  });
+ useEffect(() => {
+  if (!navigator.geolocation) return;
+
+  const id = navigator.geolocation.watchPosition(
+    (pos) => {
+      setLocation({
+        lat: pos.coords.latitude,
+        lng: pos.coords.longitude,
+      });
+    },
+    (err) => console.error(err),
+    {
+      enableHighAccuracy: true,
+      maximumAge: 0,
+      timeout: 30000,
+    }
+  );
+
+  return () => navigator.geolocation.clearWatch(id);
+}, []);
 
   const handleSignInButton=async()=>{
-       const {lat,lng}=getLocation();
        const response = await fetch(
         `${Api}/api/userAuth/signIn`,
         {
@@ -39,7 +49,7 @@ export default function SignInOverlay({ onClose, onSubmit }) {
             "Content-Type": "application/json",
           },
           credentials:"include",
-          body: JSON.stringify({email, password,lat,lng}),
+          body: JSON.stringify({email, password,lat:location.lat,lng:location.lng}),
         } 
       );
       setFolkEmail(email);
